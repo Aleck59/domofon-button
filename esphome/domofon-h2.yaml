@@ -488,7 +488,7 @@ script:
                 ESP_LOGI("domofon", "Entering BLE OTA mode for %u ms", (unsigned) ${ota_timeout_ms});
             - deep_sleep.prevent: sleep_ctrl
             - rtttl.play: "${melody_ota_start}"
-            - esp32_ble.enable:
+            - ble.enable:
 
   # Сброс сети Zigbee (по удержанию кнопки 10 с)
   - id: reset_zigbee_pairing

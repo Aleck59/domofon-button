@@ -1,0 +1,599 @@
+# =============================================================================
+#  Domofon Button H2 — батарейная Zigbee-кнопка домофона с бузером и BLE OTA
+#  Плата: ESP32-H2 Super Mini (4 MB Flash, IEEE 802.15.4 + BLE 5)
+# =============================================================================
+#
+#  Железо   : тактовая кнопка (пробуждение из deep_sleep на LP/RTC-пине),
+#             пассивный пьезобузер (RTTTL через LEDC PWM), делитель напряжения
+#             Li-Ion 18650 / LiPo на ADC, встроенный WS2812 (GPIO8).
+#  Связь    : Zigbee End Device (Z2M / ZHA) в обычной работе.
+#  Прошивка : обновление по Bluetooth (esp32_ble_ota из проекта smart_osmos),
+#             BLE включается ТОЛЬКО по удержанию кнопки 5 с — в обычном режиме
+#             выключен и не тратит батарею.
+#
+#  ВСЕ ПИНЫ, МЕЛОДИИ И ТАЙМАУТЫ — В БЛОКЕ substitutions НИЖЕ.
+# =============================================================================
+
+substitutions:
+  # ----------------------------- ПИНЫ ----------------------------------------
+  # ВАЖНО: для пробуждения ESP32-H2 из deep_sleep (ext1) подходят только
+  # LP/RTC-пины GPIO8..GPIO14. GPIO8 и GPIO9 — strapping-пины, поэтому для
+  # кнопки лучше использовать GPIO10..GPIO14 (по умолчанию GPIO10).
+  pin_button: GPIO10         # кнопка домофона (замыкание на GND)
+  pin_buzzer: GPIO4          # пассивный пьезобузер (LEDC PWM)
+  pin_battery_adc: GPIO5     # замер напряжения Li-Ion через делитель 1:1 (ADC1_CH4)
+  pin_led: GPIO8             # встроенный адресный светодиод WS2812
+
+  # --------------------------- КНОПКА ----------------------------------------
+  # По умолчанию кнопка замыкает пин на GND (внутренняя подтяжка к 3V3).
+  button_pullup: "true"
+  button_pulldown: "false"
+  button_inverted: "true"
+  wakeup_mode: ANY_LOW       # ANY_LOW для замыкания на GND, ANY_HIGH для подачи 3V3
+
+  # --------------------------- БАТАРЕЯ ---------------------------------------
+  # Коэффициент делителя напряжения R1/R2 на входе ADC:
+  # для двух одинаковых резисторов (например 2 x 470 кОм) = 2.0.
+  # Уточните по мультиметру при необходимости.
+  battery_divider_ratio: "2.0"
+  battery_low_voltage: "3.40"   # порог предупреждения о разряде, В
+
+  # --------------------------- МЕЛОДИИ (RTTTL) -------------------------------
+  # 8 динамичных мелодий звонка (до 7 с), выбираются случайно при каждом нажатии.
+  # Можно заменить любую на свою в формате RTTTL.
+  melody_ring_1: "mario:d=4,o=5,b=180:8e6,8e6,8p,8e6,8p,8c6,8e6,g6,p,g,p"
+  melody_ring_2: "tetris:d=4,o=5,b=170:e6,8b,8c6,d6,8c6,8b,a,8a,8c6,e6,8d6,8c6,b,8c6,d6,e6,c6,a,a"
+  melody_ring_3: "mission:d=16,o=6,b=140:8g5,8g5,8a#5,8c,8g5,8g5,8f5,8f#5,8g5,8g5,8a#5,8c,8g5,8g5,8f5,8f#5"
+  melody_ring_4: "starwars:d=4,o=5,b=150:a,a,a,8f.,16c6,a,8f.,16c6,2a,e6,e6,e6,8f6.,16c6,g#,8f.,16c6,2a"
+  melody_ring_5: "nokia:d=4,o=5,b=200:8e6,8d6,f#,g#,8c#6,8b,d,e,8b,8a,c#,e,2a"
+  melody_ring_6: "axelf:d=4,o=5,b=140:f#,8a.,8f#,16f#,8b,8f#,8e,f#,8c#6.,8f#,16f#,8d6,8c#6,8a,8f#,8c#6,8f#6,16f#,8e,16e,8c#,8g#,2f#"
+  melody_ring_7: "takeonme:d=8,o=5,b=170:f#,f#,d,p,b4,p,b4,p,e,p,e,p,e,g#,g#,a,b,a,a,a,e,p,d,p,f#,p,f#"
+  melody_ring_8: "mk:d=8,o=5,b=170:a,a,c6,a,d6,a,e6,d6,c6,c6,e6,c6,g6,c6,e6,c6,g,g,b,g,c6,g,d6,c6"
+
+  # Служебные сигналы
+  melody_boot: "boot:d=16,o=6,b=200:c,e,g"
+  melody_ota_start: "ota_on:d=16,o=5,b=180:c,e,g,c6"
+  melody_ota_done: "ota_ok:d=16,o=6,b=200:g,c,e,g"
+  melody_ota_exit: "ota_off:d=16,o=5,b=180:c6,g,e,c"
+  melody_zb_reset: "reset:d=8,o=5,b=160:a,p,a,p,a"
+  melody_low_bat: "lowbat:d=16,o=5,b=160:g,p,d"
+
+  # --------------------------- ТАЙМАУТЫ --------------------------------------
+  # Время бодрствования после первого включения (подачи питания / перезагрузки),
+  # чтобы удобно спарить устройство с Zigbee2MQTT или ZHA.
+  boot_awake_ms: "60000"
+  # Максимальное время ожидания сети Zigbee после нажатия кнопки (если хаб
+  # недоступен, контроллер всё равно уснёт и не посадит батарею).
+  ring_timeout_ms: "15000"
+  # Задержка перед сном после успешной отправки Zigbee-события.
+  sleep_after_report_ms: "1500"
+  # Таймаут режима BLE OTA, если прошивка так и не началась (5 минут).
+  ota_timeout_ms: "300000"
+
+  # --------------------------- ИНДИКАЦИЯ -------------------------------------
+  led_brightness: "0.35"     # яркость встроенного WS2812, 0..1
+
+  # ----------------------------- ПРОЧЕЕ --------------------------------------
+  fw_version: "1.0.0"
+  device_name: domofon-button
+  friendly_name: "Domofon Button"
+  ble_name: "DOMOFON BTN"    # имя BLE-устройства в режиме обновления
+  ota_password: "OeN12345"   # пароль BLE OTA (как в smart_osmos)
+
+# =============================================================================
+
+esphome:
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+  comment: "Батарейная Zigbee-кнопка домофона на ESP32-H2 с бузером и BLE OTA"
+  min_version: 2026.6.0
+  project:
+    name: "aleck59.domofon_button"
+    version: ${fw_version}
+  on_boot:
+    - priority: 250
+      then:
+        - lambda: |-
+            const auto cause = esp_sleep_get_wakeup_cause();
+            id(woke_by_button) = (cause == ESP_SLEEP_WAKEUP_EXT1);
+            id(boot_time_ms) = millis();
+            ESP_LOGI("domofon", "Wakeup cause: %d (by_button=%s)",
+                     (int) cause, id(woke_by_button) ? "true" : "false");
+    - priority: -100
+      then:
+        - component.update: bat_voltage
+        - if:
+            condition:
+              lambda: "return id(woke_by_button);"
+            then:
+              # Мгновенный отклик: проигрываем звонок сразу после пробуждения,
+              # не дожидаясь подключения к Zigbee.
+              - script.execute: handle_ring
+            else:
+              # Обычный старт (вставили батарейку / прошились по USB или OTA):
+              # даём 60 с на сопряжение с Zigbee или проверку.
+              - rtttl.play: "${melody_boot}"
+              - script.execute: flash_led_green
+
+esp32:
+  board: esp32-h2-devkitm-1
+  variant: esp32h2
+  flash_size: 4MB
+  partitions: partitions.csv
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      # Программное сосуществование IEEE 802.15.4 (Zigbee) и BLE на одном радио
+      # (актуально при включении BLE OTA по удержанию кнопки).
+      CONFIG_ESP_COEX_SW_COEXIST_ENABLE: "y"
+
+external_components:
+  # Обновление прошивки по BLE (перенесено из Aleck59/smart_osmos).
+  - source:
+      type: local
+      path: components
+    components: [esp32_ble_ota]
+  # Zigbee-стек для ESP32-H2 (из Aleck59/zigbee_esphome).
+  - source:
+      type: git
+      url: https://github.com/Aleck59/zigbee_esphome
+      ref: master
+    components: [zigbee]
+
+logger:
+  level: INFO
+  hardware_uart: USB_SERIAL_JTAG
+
+# ----------------------------- ГЛОБАЛЬНЫЕ ФЛАГИ ------------------------------
+globals:
+  - id: woke_by_button
+    type: bool
+    initial_value: "false"
+  - id: boot_time_ms
+    type: uint32_t
+    initial_value: "0"
+  - id: zb_joined
+    type: bool
+    initial_value: "false"
+  - id: ring_pending_report
+    type: bool
+    initial_value: "false"
+  - id: ring_reported
+    type: bool
+    initial_value: "false"
+  - id: ota_mode
+    type: bool
+    initial_value: "false"
+  - id: ota_active
+    type: bool
+    initial_value: "false"
+  - id: ota_entered_ms
+    type: uint32_t
+    initial_value: "0"
+  - id: ota_progress
+    type: float
+    initial_value: "0"
+
+# -------------------------------- ZIGBEE -------------------------------------
+zigbee:
+  id: zb
+  name: ${friendly_name}
+  manufacturer: "Aleck59"
+  # 3 = Battery (ZCL Basic Cluster PowerSource)
+  power_supply: 3
+  router: false
+  endpoints:
+    - num: 1
+      device_type: SIMPLE_SENSOR
+      clusters:
+        # Состояние кнопки (ZCL Binary Input, 0x000F)
+        - id: BINARY_INPUT
+          role: Server
+          attributes:
+            - id: zb_btn_out_of_service
+              attribute_id: 0x0051
+              type: BOOL
+              value: false
+            - id: zb_btn_present_value
+              attribute_id: 0x0055
+              type: BOOL
+              value: false
+              report: true
+            - id: zb_btn_status_flags
+              attribute_id: 0x006F
+              type: MAP8
+              value: 0
+        # Питание и заряд батареи (ZCL Power Configuration, 0x0001)
+        - id: POWER_CONFIG
+          role: Server
+          attributes:
+            # Напряжение в десятых долях вольта (4.2 В -> 42)
+            - id: zb_bat_voltage
+              attribute_id: 0x0020
+              type: UINT8
+              value: 37
+              report: true
+            # Остаток заряда в 0.5% (100% -> 200)
+            - id: zb_bat_percent
+              attribute_id: 0x0021
+              type: UINT8
+              value: 200
+              report: true
+  on_join:
+    then:
+      - lambda: |-
+          id(zb_joined) = true;
+          ESP_LOGI("domofon", "Zigbee joined!");
+      - if:
+          condition:
+            lambda: "return id(ring_pending_report);"
+          then:
+            - script.execute: send_zigbee_ring
+          else:
+            - script.execute: send_zigbee_battery
+
+# ----------------------------- BLE + BLE OTA ---------------------------------
+# BLE выключен при старте (enable_on_boot: false), чтобы не тратить батарею.
+# Включается только скриптом enter_ble_ota по удержанию кнопки 5 секунд.
+esp32_ble:
+  id: ble_hub
+  name: ${ble_name}
+  enable_on_boot: false
+  max_connections: 1
+  advertising: true
+
+esp32_ble_server:
+  id: ble_server
+  manufacturer: "Aleck59"
+  model: "DOMOFON-H2"
+  firmware_version: ${fw_version}
+
+ota:
+  - platform: esp32_ble_ota
+    password: ${ota_password}
+    on_begin:
+      - lambda: |-
+          id(ota_active) = true;
+          id(ota_progress) = 0;
+          ESP_LOGI("domofon", "BLE OTA started");
+    on_progress:
+      - lambda: "id(ota_progress) = x;"
+    on_end:
+      - lambda: |-
+          id(ota_progress) = 100;
+          ESP_LOGI("domofon", "BLE OTA finished, rebooting");
+      - rtttl.play: "${melody_ota_done}"
+    on_error:
+      - lambda: |-
+          id(ota_active) = false;
+          id(ota_entered_ms) = millis();
+    on_abort:
+      - lambda: |-
+          id(ota_active) = false;
+          id(ota_entered_ms) = millis();
+
+# ----------------------------- DEEP SLEEP ------------------------------------
+deep_sleep:
+  id: sleep_ctrl
+  # Автоматический сон управляется скриптом go_to_sleep, а не жёстким таймером,
+  # чтобы гарантированно дождаться окончания мелодии и отправки Zigbee-пакета.
+  esp32_ext1_wakeup:
+    pins:
+      - number: ${pin_button}
+        mode:
+          input: true
+          pullup: ${button_pullup}
+          pulldown: ${button_pulldown}
+    mode: ${wakeup_mode}
+
+# ------------------------------ БУЗЕР (PWM) ----------------------------------
+output:
+  - platform: ledc
+    id: buzzer_pwm
+    pin: ${pin_buzzer}
+
+rtttl:
+  id: buzzer
+  output: buzzer_pwm
+  gain: 60%
+
+# ------------------------ СТАТУСНЫЙ СВЕТОДИОД --------------------------------
+light:
+  - platform: esp32_rmt_led_strip
+    id: status_led
+    name: "Status LED"
+    internal: true
+    pin: ${pin_led}
+    num_leds: 1
+    rgb_order: GRB
+    chipset: WS2812
+    default_transition_length: 0s
+    restore_mode: ALWAYS_OFF
+
+# ------------------------------ БАТАРЕЯ (ADC) --------------------------------
+sensor:
+  - platform: adc
+    id: bat_voltage
+    name: "Battery Voltage"
+    internal: true
+    pin: ${pin_battery_adc}
+    attenuation: 12db
+    samples: 16
+    update_interval: never
+    filters:
+      - multiply: ${battery_divider_ratio}
+    on_value:
+      then:
+        - component.update: bat_percent
+
+  - platform: template
+    id: bat_percent
+    name: "Battery Percentage"
+    internal: true
+    unit_of_measurement: "%"
+    accuracy_decimals: 0
+    update_interval: never
+    lambda: |-
+      const float v = id(bat_voltage).state;
+      if (std::isnan(v)) return 0.0f;
+      // Типовая кривая разряда Li-Ion 18650 / LiPo (3.20..4.20 В)
+      if (v >= 4.20f) return 100.0f;
+      if (v >= 4.05f) return 90.0f + (v - 4.05f) * (10.0f / 0.15f);
+      if (v >= 3.90f) return 75.0f + (v - 3.90f) * (15.0f / 0.15f);
+      if (v >= 3.78f) return 50.0f + (v - 3.78f) * (25.0f / 0.12f);
+      if (v >= 3.65f) return 25.0f + (v - 3.65f) * (25.0f / 0.13f);
+      if (v >= 3.50f) return 10.0f + (v - 3.50f) * (15.0f / 0.15f);
+      if (v >= 3.20f) return (v - 3.20f) * (10.0f / 0.30f);
+      return 0.0f;
+
+# ------------------------------ КНОПКА ---------------------------------------
+binary_sensor:
+  - platform: gpio
+    id: btn
+    internal: true
+    pin:
+      number: ${pin_button}
+      mode:
+        input: true
+        pullup: ${button_pullup}
+        pulldown: ${button_pulldown}
+      inverted: ${button_inverted}
+    filters:
+      - delayed_on: 20ms
+      - delayed_off: 20ms
+    on_press:
+      then:
+        # Если контроллер уже не спит (например, в окне 60 с после старта) и
+        # нажали кнопку — сразу звоним, если не в режиме OTA.
+        - if:
+            condition:
+              lambda: "return !id(ota_mode) && (millis() - id(boot_time_ms) > 600);"
+            then:
+              - script.execute: handle_ring
+    on_click:
+      # Удержание 4.5..9 с -> вход в режим BLE OTA
+      - min_length: 4500ms
+        max_length: 9000ms
+        then:
+          - script.execute: enter_ble_ota
+      # Удержание 9.5..20 с -> сброс привязки Zigbee
+      - min_length: 9500ms
+        max_length: 20000ms
+        then:
+          - script.execute: reset_zigbee_pairing
+
+# ------------------------------ СКРИПТЫ --------------------------------------
+script:
+  # Обработка нажатия звонка домофона (случайная из 8 мелодий через аппаратный ГСЧ)
+  - id: handle_ring
+    mode: single
+    then:
+      - lambda: |-
+          id(ring_pending_report) = true;
+          id(ring_reported) = false;
+          static const char *const MELODIES[8] = {
+            "${melody_ring_1}",
+            "${melody_ring_2}",
+            "${melody_ring_3}",
+            "${melody_ring_4}",
+            "${melody_ring_5}",
+            "${melody_ring_6}",
+            "${melody_ring_7}",
+            "${melody_ring_8}",
+          };
+          const uint32_t idx = esphome::random_uint32() % 8;
+          ESP_LOGI("domofon", "Playing random ring melody #%u", (unsigned) (idx + 1));
+          id(buzzer).play(MELODIES[idx]);
+      - if:
+          condition:
+            lambda: "return id(zb_joined);"
+          then:
+            - script.execute: send_zigbee_ring
+
+  # Отправка состояния батареи в Zigbee
+  - id: send_zigbee_battery
+    mode: single
+    then:
+      - component.update: bat_voltage
+      - delay: 50ms
+      - zigbee.setAttr:
+          id: zb_bat_voltage
+          value: !lambda |-
+            const float v = id(bat_voltage).state;
+            if (std::isnan(v) || v < 0.0f) return (uint8_t) 0;
+            int decivolts = (int) lroundf(v * 10.0f);
+            return (uint8_t) (decivolts > 255 ? 255 : decivolts);
+      - zigbee.setAttr:
+          id: zb_bat_percent
+          value: !lambda |-
+            const float p = id(bat_percent).state;
+            if (std::isnan(p) || p < 0.0f) return (uint8_t) 0;
+            int half_pct = (int) lroundf(p * 2.0f);
+            return (uint8_t) (half_pct > 200 ? 200 : half_pct);
+      - zigbee.report: zb
+
+  # Отправка импульса нажатия кнопки + батареи в Zigbee
+  - id: send_zigbee_ring
+    mode: single
+    then:
+      - script.execute: send_zigbee_battery
+      - zigbee.setAttr:
+          id: zb_btn_present_value
+          value: true
+      - zigbee.report: zb
+      - delay: 300ms
+      - zigbee.setAttr:
+          id: zb_btn_present_value
+          value: false
+      - zigbee.report: zb
+      - lambda: |-
+          id(ring_pending_report) = false;
+          id(ring_reported) = true;
+      # Если батарея ниже порога — после основной мелодии даём двойной писк
+      - wait_until:
+          condition:
+            lambda: "return !id(buzzer).is_playing();"
+          timeout: 10s
+      - if:
+          condition:
+            lambda: |-
+              return !std::isnan(id(bat_voltage).state) &&
+                     id(bat_voltage).state < ${battery_low_voltage};
+          then:
+            - rtttl.play: "${melody_low_bat}"
+            - wait_until:
+                condition:
+                  lambda: "return !id(buzzer).is_playing();"
+                timeout: 3s
+      - if:
+          condition:
+            lambda: "return id(woke_by_button) && !id(ota_mode);"
+          then:
+            - delay: ${sleep_after_report_ms}ms
+            - script.execute: go_to_sleep
+
+  # Вход в сервисный режим BLE OTA (по удержанию кнопки 5 с)
+  - id: enter_ble_ota
+    mode: single
+    then:
+      - if:
+          condition:
+            lambda: "return id(ota_mode);"
+          then:
+            - lambda: "id(ota_entered_ms) = millis();"
+          else:
+            - lambda: |-
+                id(ota_mode) = true;
+                id(ota_entered_ms) = millis();
+                ESP_LOGI("domofon", "Entering BLE OTA mode for %u ms", (unsigned) ${ota_timeout_ms});
+            - deep_sleep.prevent: sleep_ctrl
+            - rtttl.play: "${melody_ota_start}"
+            - esp32_ble.enable:
+
+  # Сброс сети Zigbee (по удержанию кнопки 10 с)
+  - id: reset_zigbee_pairing
+    mode: single
+    then:
+      - lambda: |-
+          id(zb_joined) = false;
+          id(boot_time_ms) = millis();
+          ESP_LOGW("domofon", "Resetting Zigbee pairing...");
+      - rtttl.play: "${melody_zb_reset}"
+      - zigbee.reset: zb
+
+  # Короткая зелёная вспышка при включении
+  - id: flash_led_green
+    mode: restart
+    then:
+      - light.turn_on:
+          id: status_led
+          brightness: ${led_brightness}
+          red: 0%
+          green: 100%
+          blue: 0%
+      - delay: 500ms
+      - light.turn_off: status_led
+
+  # Безопасный уход в deep_sleep (ждём отпускания кнопки и окончания мелодии)
+  - id: go_to_sleep
+    mode: single
+    then:
+      - if:
+          condition:
+            lambda: "return id(ota_mode) || id(ota_active);"
+          then:
+            - logger.log: "Deep sleep skipped (OTA mode active)"
+          else:
+            - wait_until:
+                condition:
+                  lambda: "return !id(buzzer).is_playing() && !id(btn).state;"
+                timeout: 10s
+            - light.turn_off: status_led
+            - delay: 100ms
+            - deep_sleep.enter: sleep_ctrl
+
+# --------------------------- ПЕРИОДИЧЕСКИЕ ЗАДАЧИ ----------------------------
+interval:
+  # Контроль таймаутов сна и режима BLE OTA
+  - interval: 1s
+    then:
+      - lambda: |-
+          const uint32_t now = millis();
+
+          // 1. В режиме BLE OTA не спим, пока идёт прошивка или не истёк таймаут.
+          if (id(ota_mode)) {
+            if (!id(ota_active) && (now - id(ota_entered_ms)) > (uint32_t) ${ota_timeout_ms}) {
+              ESP_LOGI("domofon", "BLE OTA timeout — returning to deep sleep");
+              id(ota_mode) = false;
+              id(buzzer).play("${melody_ota_exit}");
+              id(go_to_sleep).execute();
+            }
+            return;
+          }
+
+          // 2. Если кнопку держат нажатой с самого пробуждения >= 4.5 с,
+          //    включаем режим BLE OTA (on_click сработает только при отпускании,
+          //    а так пользователь сразу услышит сигнал и увидит синий LED).
+          if (id(btn).state && id(woke_by_button) && (now - id(boot_time_ms)) >= 4500) {
+            id(enter_ble_ota).execute();
+            return;
+          }
+
+          // 3. Таймаут бодрствования:
+          //    - после пробуждения кнопкой: ring_timeout_ms (на случай недоступного HA)
+          //    - после подачи питания / перезагрузки: boot_awake_ms (60 с на спаривание)
+          const uint32_t limit = id(woke_by_button)
+              ? (uint32_t) ${ring_timeout_ms}
+              : (uint32_t) ${boot_awake_ms};
+          if (!id(btn).state && (now - id(boot_time_ms)) > limit) {
+            id(go_to_sleep).execute();
+          }
+
+  # Индикация режима BLE OTA встроенным светодиодом WS2812
+  - interval: 150ms
+    then:
+      - lambda: |-
+          static bool shown = false;
+          const uint32_t now = millis();
+          bool want = false;
+          if (id(ota_active)) {
+            // Быстрое синее мигание — идёт загрузка прошивки
+            want = (now % 300) < 150;
+          } else if (id(ota_mode)) {
+            // Медленное синее мигание — ожидание подключения по Bluetooth
+            want = (now % 1200) < 300;
+          }
+          if (want == shown)
+            return;
+          shown = want;
+          if (!want) {
+            auto call = id(status_led).turn_off();
+            call.set_transition_length(0);
+            call.perform();
+          } else {
+            auto call = id(status_led).turn_on();
+            call.set_transition_length(0);
+            call.set_brightness(${led_brightness});
+            call.set_rgb(0.0f, 0.0f, 1.0f);
+            call.perform();
+          }

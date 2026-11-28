@@ -280,6 +280,7 @@ deep_sleep:
   esp32_ext1_wakeup:
     pins:
       - number: ${pin_button}
+        allow_other_uses: true
         mode:
           input: true
           pullup: ${button_pullup}
@@ -305,7 +306,7 @@ light:
     internal: true
     pin: ${pin_led}
     num_leds: 1
-    rgb_order: GRB
+    channel_colors: GRB
     chipset: WS2812
     default_transition_length: 0s
     restore_mode: ALWAYS_OFF
@@ -353,6 +354,7 @@ binary_sensor:
     internal: true
     pin:
       number: ${pin_button}
+      allow_other_uses: true
       mode:
         input: true
         pullup: ${button_pullup}

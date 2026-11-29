@@ -97,23 +97,36 @@ esphome:
             const auto cause = esp_sleep_get_wakeup_cause();
             id(woke_by_button) = (cause == ESP_SLEEP_WAKEUP_EXT1);
             id(boot_time_ms) = millis();
-            ESP_LOGI("domofon", "Wakeup cause: %d (by_button=%s)",
-                     (int) cause, id(woke_by_button) ? "true" : "false");
+            id(ota_mode) = esphome::zigbee::is_ble_ota_boot();
+            ESP_LOGI("domofon", "Wakeup cause: %d (by_button=%s, ble_ota=%s)",
+                     (int) cause,
+                     id(woke_by_button) ? "true" : "false",
+                     id(ota_mode) ? "true" : "false");
     - priority: -100
       then:
-        - component.update: bat_voltage
         - if:
             condition:
-              lambda: "return id(woke_by_button);"
+              lambda: "return id(ota_mode);"
             then:
-              # Мгновенный отклик: проигрываем звонок сразу после пробуждения,
-              # не дожидаясь подключения к Zigbee.
-              - script.execute: handle_ring
+              # Загрузились в чистом режиме BLE OTA (Zigbee полностью выключен).
+              - lambda: "id(ota_entered_ms) = millis();"
+              - deep_sleep.prevent: sleep_ctrl
+              - rtttl.play: "${melody_ota_start}"
+              - ble.enable:
             else:
-              # Обычный старт (вставили батарейку / прошились по USB или OTA):
-              # даём 60 с на сопряжение с Zigbee или проверку.
-              - rtttl.play: "${melody_boot}"
-              - script.execute: flash_led_green
+              - component.update: bat_voltage
+              - if:
+                  condition:
+                    lambda: "return id(woke_by_button);"
+                  then:
+                    # Мгновенный отклик: проигрываем звонок сразу после пробуждения,
+                    # не дожидаясь подключения к Zigbee.
+                    - script.execute: handle_ring
+                  else:
+                    # Обычный старт (вставили батарейку / прошились по USB или OTA):
+                    # даём 60 с на сопряжение с Zigbee или проверку.
+                    - rtttl.play: "${melody_boot}"
+                    - script.execute: flash_led_green
 
 esp32:
   board: esp32-h2-devkitm-1
@@ -122,23 +135,14 @@ esp32:
   partitions: partitions.csv
   framework:
     type: esp-idf
-    sdkconfig_options:
-      # Программное сосуществование IEEE 802.15.4 (Zigbee) и BLE на одном радио
-      # (актуально при включении BLE OTA по удержанию кнопки).
-      CONFIG_ESP_COEX_SW_COEXIST_ENABLE: "y"
 
 external_components:
-  # Обновление прошивки по BLE (перенесено из Aleck59/smart_osmos).
+  # Обновление прошивки по BLE (из Aleck59/smart_osmos) и локальный Zigbee
+  # с раздельным запуском радио через перезагрузку (RTC-флаг).
   - source:
       type: local
       path: components
-    components: [esp32_ble_ota]
-  # Zigbee-стек для ESP32-H2 (из Aleck59/zigbee_esphome).
-  - source:
-      type: git
-      url: https://github.com/Aleck59/zigbee_esphome
-      ref: master
-    components: [zigbee]
+    components: [esp32_ble_ota, zigbee]
 
 logger:
   level: INFO
@@ -184,7 +188,7 @@ zigbee:
   router: false
   endpoints:
     - num: 1
-      device_type: SIMPLE_SENSOR
+      device_type: ON_OFF_SWITCH
       clusters:
         # Состояние кнопки (ZCL Binary Input, 0x000F)
         - id: BINARY_INPUT
@@ -474,7 +478,7 @@ script:
             - delay: ${sleep_after_report_ms}ms
             - script.execute: go_to_sleep
 
-  # Вход в сервисный режим BLE OTA (по удержанию кнопки 5 с)
+  # Вход в сервисный режим BLE OTA (перезагрузка в чистый BLE без Zigbee)
   - id: enter_ble_ota
     mode: single
     then:
@@ -484,24 +488,30 @@ script:
           then:
             - lambda: "id(ota_entered_ms) = millis();"
           else:
-            - lambda: |-
-                id(ota_mode) = true;
-                id(ota_entered_ms) = millis();
-                ESP_LOGI("domofon", "Entering BLE OTA mode for %u ms", (unsigned) ${ota_timeout_ms});
-            - deep_sleep.prevent: sleep_ctrl
+            - logger.log: "Rebooting into exclusive BLE OTA mode..."
             - rtttl.play: "${melody_ota_start}"
-            - ble.enable:
+            - wait_until:
+                condition:
+                  lambda: "return !id(buzzer).is_playing();"
+                timeout: 3s
+            - lambda: "esphome::zigbee::request_ble_ota_reboot();"
 
   # Сброс сети Zigbee (по удержанию кнопки 10 с)
   - id: reset_zigbee_pairing
     mode: single
     then:
-      - lambda: |-
-          id(zb_joined) = false;
-          id(boot_time_ms) = millis();
-          ESP_LOGW("domofon", "Resetting Zigbee pairing...");
-      - rtttl.play: "${melody_zb_reset}"
-      - zigbee.reset: zb
+      - if:
+          condition:
+            lambda: "return id(ota_mode);"
+          then:
+            - lambda: "esp_restart();"
+          else:
+            - lambda: |-
+                id(zb_joined) = false;
+                id(boot_time_ms) = millis();
+                ESP_LOGW("domofon", "Resetting Zigbee pairing...");
+            - rtttl.play: "${melody_zb_reset}"
+            - zigbee.reset: zb
 
   # Короткая зелёная вспышка при включении
   - id: flash_led_green
@@ -543,12 +553,13 @@ interval:
           const uint32_t now = millis();
 
           // 1. В режиме BLE OTA не спим, пока идёт прошивка или не истёк таймаут.
+          //    По таймауту перезагружаемся обратно в чистый режим Zigbee.
           if (id(ota_mode)) {
             if (!id(ota_active) && (now - id(ota_entered_ms)) > (uint32_t) ${ota_timeout_ms}) {
-              ESP_LOGI("domofon", "BLE OTA timeout — returning to deep sleep");
-              id(ota_mode) = false;
+              ESP_LOGI("domofon", "BLE OTA timeout — rebooting back to Zigbee mode");
               id(buzzer).play("${melody_ota_exit}");
-              id(go_to_sleep).execute();
+              delay(900);
+              esp_restart();
             }
             return;
           }

@@ -1,0 +1,42 @@
+{
+  "Aleck59": [
+    {
+      "description": "Aleck59 Domofon Button H2 (ESP32-H2)",
+      "modelNames": ["Domofon Button"],
+      "properties": ["batteryPercentage"],
+      "bindings": ["battery"],
+      "reportings": ["batteryPercentage"],
+      "exposes": ["battery", "batteryVoltage", "ring"],
+      "options": {
+        "customAttributes": {
+          "ring": {
+            "type": "bool",
+            "clusterId": 15,
+            "attributeId": 85,
+            "dataType": 16
+          },
+          "batteryVoltage": {
+            "type": "value",
+            "clusterId": 1,
+            "attributeId": 32,
+            "dataType": 32,
+            "divider": 10
+          }
+        },
+        "ring": {
+          "type": "binary",
+          "icon": "mdi:doorbell"
+        },
+        "batteryVoltage": {
+          "type": "sensor",
+          "unit": "V",
+          "round": 1,
+          "icon": "mdi:battery"
+        },
+        "powerSource": 3,
+        "skipAttributeRead": true
+      },
+      "endpointId": 1
+    }
+  ]
+}

@@ -67,6 +67,9 @@ substitutions:
   ring_timeout_ms: "15000"
   # Задержка перед сном после успешной отправки Zigbee-события.
   sleep_after_report_ms: "1500"
+  # Длительность импульса ring=true в Zigbee (чтобы гарантированно срабатывали
+  # триггеры в HOMEd / Home Assistant).
+  ring_pulse_ms: "1500"
   # Таймаут режима BLE OTA, если прошивка так и не началась (5 минут).
   ota_timeout_ms: "300000"
   # Периодическое «тихое» пробуждение для отправки статуса (I'm alive + батарея)
@@ -348,29 +351,6 @@ sensor:
     update_interval: never
     filters:
       - multiply: ${battery_divider_ratio}
-    on_value:
-      then:
-        - component.update: bat_percent
-
-  - platform: template
-    id: bat_percent
-    name: "Battery Percentage"
-    internal: true
-    unit_of_measurement: "%"
-    accuracy_decimals: 0
-    update_interval: never
-    lambda: |-
-      const float v = id(bat_voltage).state;
-      if (std::isnan(v)) return 0.0f;
-      // Типовая кривая разряда Li-Ion 18650 / LiPo (3.20..4.20 В)
-      if (v >= 4.20f) return 100.0f;
-      if (v >= 4.05f) return 90.0f + (v - 4.05f) * (10.0f / 0.15f);
-      if (v >= 3.90f) return 75.0f + (v - 3.90f) * (15.0f / 0.15f);
-      if (v >= 3.78f) return 50.0f + (v - 3.78f) * (25.0f / 0.12f);
-      if (v >= 3.65f) return 25.0f + (v - 3.65f) * (25.0f / 0.13f);
-      if (v >= 3.50f) return 10.0f + (v - 3.50f) * (15.0f / 0.15f);
-      if (v >= 3.20f) return (v - 3.20f) * (10.0f / 0.30f);
-      return 0.0f;
 
 # ------------------------------ КНОПКА ---------------------------------------
 binary_sensor:
@@ -437,12 +417,17 @@ script:
           then:
             - script.execute: send_zigbee_ring
 
-  # Отправка состояния батареи в Zigbee
-  - id: send_zigbee_battery
+  # Синхронное обновление атрибутов батареи (без гонки с zigbee.report)
+  - id: update_battery_attrs
     mode: single
     then:
-      - component.update: bat_voltage
-      - delay: 50ms
+      # Измеряем ADC только если ещё нет замера или бузер не играет (без просадки).
+      - if:
+          condition:
+            lambda: "return std::isnan(id(bat_voltage).state) || !id(buzzer).is_playing();"
+          then:
+            - component.update: bat_voltage
+            - delay: 50ms
       - zigbee.setAttr:
           id: zb_bat_voltage
           value: !lambda |-
@@ -453,17 +438,38 @@ script:
       - zigbee.setAttr:
           id: zb_bat_percent
           value: !lambda |-
-            const float p = id(bat_percent).state;
-            if (std::isnan(p) || p < 0.0f) return (uint8_t) 0;
-            int half_pct = (int) lroundf(p * 2.0f);
-            return (uint8_t) (half_pct > 200 ? 200 : half_pct);
-      - zigbee.report: zb
+            const float v = id(bat_voltage).state;
+            float pct = 0.0f;
+            if (!std::isnan(v)) {
+              if (v >= 4.20f) pct = 100.0f;
+              else if (v >= 4.05f) pct = 90.0f + (v - 4.05f) * (10.0f / 0.15f);
+              else if (v >= 3.90f) pct = 75.0f + (v - 3.90f) * (15.0f / 0.15f);
+              else if (v >= 3.78f) pct = 50.0f + (v - 3.78f) * (25.0f / 0.12f);
+              else if (v >= 3.65f) pct = 25.0f + (v - 3.65f) * (25.0f / 0.13f);
+              else if (v >= 3.50f) pct = 10.0f + (v - 3.50f) * (15.0f / 0.15f);
+              else if (v >= 3.20f) pct = (v - 3.20f) * (10.0f / 0.30f);
+            }
+            int half_pct = (int) lroundf(pct * 2.0f);
+            if (half_pct < 0) half_pct = 0;
+            if (half_pct > 200) half_pct = 200;
+            ESP_LOGI("domofon", "Battery: %.2f V -> %.0f%% (zcl_pct=%d)", v, pct, half_pct);
+            return (uint8_t) half_pct;
+
+  # Отправка состояния батареи в Zigbee
+  - id: send_zigbee_battery
+    mode: single
+    then:
+      - script.execute: update_battery_attrs
+      - script.wait: update_battery_attrs
+      - zigbee.reportAttr: zb_bat_voltage
+      - zigbee.reportAttr: zb_bat_percent
 
   # Тихий heartbeat (I'm alive + батарея) при пробуждении по таймеру
   - id: send_zigbee_heartbeat
     mode: single
     then:
       - script.execute: send_zigbee_battery
+      - script.wait: send_zigbee_battery
       - delay: 500ms
       - if:
           condition:
@@ -471,20 +477,23 @@ script:
           then:
             - script.execute: go_to_sleep
 
-  # Отправка импульса нажатия кнопки + батареи в Zigbee
+  # Отправка импульса нажатия кнопки (ring=true на 1.5 с -> false) + батареи в Zigbee
   - id: send_zigbee_ring
     mode: single
     then:
-      - script.execute: send_zigbee_battery
+      - script.execute: update_battery_attrs
+      - script.wait: update_battery_attrs
       - zigbee.setAttr:
           id: zb_btn_present_value
           value: true
-      - zigbee.report: zb
-      - delay: 300ms
+      - zigbee.reportAttr: zb_btn_present_value
+      - zigbee.reportAttr: zb_bat_voltage
+      - zigbee.reportAttr: zb_bat_percent
+      - delay: ${ring_pulse_ms}ms
       - zigbee.setAttr:
           id: zb_btn_present_value
           value: false
-      - zigbee.report: zb
+      - zigbee.reportAttr: zb_btn_present_value
       - lambda: |-
           id(ring_pending_report) = false;
           id(ring_reported) = true;

@@ -69,6 +69,10 @@ substitutions:
   sleep_after_report_ms: "1500"
   # Таймаут режима BLE OTA, если прошивка так и не началась (5 минут).
   ota_timeout_ms: "300000"
+  # Периодическое «тихое» пробуждение для отправки статуса (I'm alive + батарея)
+  # в Zigbee без звука и светодиода, чтобы устройство не уходило в offline.
+  heartbeat_interval: "1h"
+  heartbeat_timeout_ms: "12000"
 
   # --------------------------- ИНДИКАЦИЯ -------------------------------------
   led_brightness: "0.35"     # яркость встроенного WS2812, 0..1
@@ -96,11 +100,13 @@ esphome:
         - lambda: |-
             const auto cause = esp_sleep_get_wakeup_cause();
             id(woke_by_button) = (cause == ESP_SLEEP_WAKEUP_EXT1);
+            id(woke_by_timer) = (cause == ESP_SLEEP_WAKEUP_TIMER);
             id(boot_time_ms) = millis();
             id(ota_mode) = esphome::zigbee::is_ble_ota_boot();
-            ESP_LOGI("domofon", "Wakeup cause: %d (by_button=%s, ble_ota=%s)",
+            ESP_LOGI("domofon", "Wakeup cause: %d (button=%s, timer=%s, ble_ota=%s)",
                      (int) cause,
                      id(woke_by_button) ? "true" : "false",
+                     id(woke_by_timer) ? "true" : "false",
                      id(ota_mode) ? "true" : "false");
     - priority: -100
       then:
@@ -123,10 +129,16 @@ esphome:
                     # не дожидаясь подключения к Zigbee.
                     - script.execute: handle_ring
                   else:
-                    # Обычный старт (вставили батарейку / прошились по USB или OTA):
-                    # даём 60 с на сопряжение с Zigbee или проверку.
-                    - rtttl.play: "${melody_boot}"
-                    - script.execute: flash_led_green
+                    - if:
+                        condition:
+                          lambda: "return !id(woke_by_timer);"
+                        then:
+                          # Обычный старт (вставили батарейку / прошились по USB или OTA):
+                          # даём 60 с на сопряжение с Zigbee или проверку.
+                          - rtttl.play: "${melody_boot}"
+                          - script.execute: flash_led_green
+                        # При woke_by_timer (тихий heartbeat) не шумим и не мигаем —
+                        # просто ждём on_join, шлём батарею и сразу уходим обратно в сон.
 
 esp32:
   board: esp32-h2-devkitm-1
@@ -151,6 +163,9 @@ logger:
 # ----------------------------- ГЛОБАЛЬНЫЕ ФЛАГИ ------------------------------
 globals:
   - id: woke_by_button
+    type: bool
+    initial_value: "false"
+  - id: woke_by_timer
     type: bool
     initial_value: "false"
   - id: boot_time_ms
@@ -234,7 +249,13 @@ zigbee:
           then:
             - script.execute: send_zigbee_ring
           else:
-            - script.execute: send_zigbee_battery
+            - if:
+                condition:
+                  lambda: "return id(woke_by_timer);"
+                then:
+                  - script.execute: send_zigbee_heartbeat
+                else:
+                  - script.execute: send_zigbee_battery
 
 # ----------------------------- BLE + BLE OTA ---------------------------------
 # BLE выключен при старте (enable_on_boot: false), чтобы не тратить батарею.
@@ -279,8 +300,8 @@ ota:
 # ----------------------------- DEEP SLEEP ------------------------------------
 deep_sleep:
   id: sleep_ctrl
-  # Автоматический сон управляется скриптом go_to_sleep, а не жёстким таймером,
-  # чтобы гарантированно дождаться окончания мелодии и отправки Zigbee-пакета.
+  # Периодический таймер для «тихого» heartbeat (I'm alive + заряд батареи).
+  sleep_duration: ${heartbeat_interval}
   esp32_ext1_wakeup:
     pins:
       - number: ${pin_button}
@@ -438,6 +459,18 @@ script:
             return (uint8_t) (half_pct > 200 ? 200 : half_pct);
       - zigbee.report: zb
 
+  # Тихий heartbeat (I'm alive + батарея) при пробуждении по таймеру
+  - id: send_zigbee_heartbeat
+    mode: single
+    then:
+      - script.execute: send_zigbee_battery
+      - delay: 500ms
+      - if:
+          condition:
+            lambda: "return !id(ota_mode) && !id(ring_pending_report);"
+          then:
+            - script.execute: go_to_sleep
+
   # Отправка импульса нажатия кнопки + батареи в Zigbee
   - id: send_zigbee_ring
     mode: single
@@ -573,11 +606,13 @@ interval:
           }
 
           // 3. Таймаут бодрствования:
-          //    - после пробуждения кнопкой: ring_timeout_ms (на случай недоступного HA)
+          //    - после пробуждения кнопкой: ring_timeout_ms (15 с)
+          //    - при тихом heartbeat по таймеру: heartbeat_timeout_ms (12 с)
           //    - после подачи питания / перезагрузки: boot_awake_ms (60 с на спаривание)
           const uint32_t limit = id(woke_by_button)
               ? (uint32_t) ${ring_timeout_ms}
-              : (uint32_t) ${boot_awake_ms};
+              : (id(woke_by_timer) ? (uint32_t) ${heartbeat_timeout_ms}
+                                   : (uint32_t) ${boot_awake_ms});
           if (!id(btn).state && (now - id(boot_time_ms)) > limit) {
             id(go_to_sleep).execute();
           }

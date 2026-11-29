@@ -77,8 +77,12 @@ void ESP32BLEOTAComponent::loop() {
     //   3  characteristics x 1 extra handle for 128-bit UUID attr = 3
     //   1  CCCD descriptor on STATUS characteristic
     //   = 11 minimum. Use 30 to give definitive headroom; unused slots are free.
+    // Pass advertise=false so the 128-bit OTA UUID (18 B) doesn't overflow
+    // the 31-byte legacy BLE adv/scan-response packet alongside the device name.
+    // Clients discover by device name ("DOMOFON BTN") or MAC and find the GATT
+    // service upon connection.
     this->service_ = server->create_service(
-        esp32_ble::ESPBTUUID::from_raw(this->service_uuid_), true, 30);
+        esp32_ble::ESPBTUUID::from_raw(this->service_uuid_), false, 30);
 
     // CONTROL characteristic — write with response
     this->control_char_ = this->service_->create_characteristic(
@@ -143,6 +147,7 @@ void ESP32BLEOTAComponent::loop() {
     } else if ( this->service_->is_running() ){
       // track a manual flag to gate the whole loop here, and only print this 'started' statement once
       this->service_started_ = true;
+      esp32_ble::global_ble->advertising_start();
       ESP_LOGI(TAG, "ESP32 BLE OTA service started");
     }
   }

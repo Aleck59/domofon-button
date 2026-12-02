@@ -47,7 +47,7 @@ substitutions:
   melody_ring_2: "tetris:d=4,o=5,b=180:e6,8b,8c6,d6,8c6,8b,a,8a,8c6,e6,8d6,8c6,b,8c6,d6,e6,c6,a,a,p,8d6,f6,8a6,g6,8f6,e6"
   melody_ring_3: "pirates:d=8,o=5,b=200:a,c6,4d6,d6,d6,e6,4f6,f6,f6,g6,4e6,e6,d6,c6,c6,4d6,p,a,c6,4d6,d6,d6,e6,4f6,f6,f6,g6,4e6,e6,d6,c6,4d6"
   melody_ring_4: "starwars:d=4,o=5,b=150:a,a,a,8f.,16c6,a,8f.,16c6,2a,e6,e6,e6,8f6.,16c6,g#,8f.,16c6,2a"
-  melody_ring_5: "indiana:d=8,o=5,b=180:e.,16f,g,2c6,p,d.,16e,2f,p,g.,16a,b,2f6,p,a.,16b,4c6,4d6,4e6,e.,16f,g,2c6"
+  melody_ring_5: "nokia:d=4,o=5,b=200:8e6,8d6,f#,g#,8c#6,8b,d,e,8b,8a,c#,e,2a,p,8e6,8d6,f#,g#,8c#6,8b,d,e,8b,8a,c#,e,2a"
   melody_ring_6: "axelf:d=4,o=5,b=140:f#,8a.,8f#,16f#,8b,8f#,8e,f#,8c#6.,8f#,16f#,8d6,8c#6,8a,8f#,8c#6,8f#6,16f#,8e,16e,8c#,8g#,2f#"
   melody_ring_7: "takeonme:d=8,o=5,b=175:f#,f#,d,p,b4,p,b4,p,e,p,e,p,e,g#,g#,a,b,a,a,a,e,p,d,p,f#,p,f#,p,f#,e,e,f#,e,f#,f#,d,p,b4"
   melody_ring_8: "mk:d=8,o=5,b=180:a,a,c6,a,d6,a,e6,d6,c6,c6,e6,c6,g6,c6,e6,c6,g,g,b,g,c6,g,d6,c6,f,f,a,f,c6,f,c6,b,a,a,c6,a,d6,a,e6,d6"

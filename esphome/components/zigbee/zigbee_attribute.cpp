@@ -34,7 +34,8 @@ void ZigBeeAttribute::report_(bool has_lock) {
   if (has_lock or esp_zigbee_lock_acquire(20 / portTICK_PERIOD_MS)) {
     ezb_zcl_report_attr_cmd_t cmd = {0};
     cmd.cmd_ctrl.fc.direction = EZB_ZCL_CMD_DIRECTION_TO_CLI;
-    cmd.cmd_ctrl.fc.dis_default_rsp = 1;
+    // Request ZCL Default Response from coordinator so delivery can be verified.
+    cmd.cmd_ctrl.fc.dis_default_rsp = 0;
     cmd.cmd_ctrl.dst_addr.addr_mode = EZB_ADDR_MODE_SHORT;
     cmd.cmd_ctrl.dst_addr.u.short_addr = 0x0000;
     cmd.cmd_ctrl.dst_ep = 1;

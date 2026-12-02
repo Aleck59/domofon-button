@@ -15,6 +15,7 @@
 #include "esp_pm.h"
 #include "esp_sleep.h"
 #endif
+#include <atomic>
 #include "esp_attr.h"
 #include "esp_system.h"
 #ifdef CONFIG_BT_ENABLED
@@ -28,6 +29,10 @@ static constexpr uint32_t BLE_OTA_BOOT_MAGIC = 0xB1E07A01u;
 static RTC_NOINIT_ATTR uint32_t s_rtc_boot_mode;
 static bool s_ble_ota_boot_checked = false;
 static bool s_ble_ota_boot_active = false;
+static std::atomic<bool> s_ring_acked{false};
+
+void reset_ring_ack() { s_ring_acked.store(false); }
+bool is_ring_acked() { return s_ring_acked.load(); }
 
 bool is_ble_ota_boot() {
   if (!s_ble_ota_boot_checked) {
@@ -311,7 +316,12 @@ static void zb_action_handler(ezb_zcl_core_action_callback_id_t callback_id, voi
       break;
     case EZB_ZCL_CORE_DEFAULT_RSP_CB_ID: {
       ezb_zcl_cmd_default_rsp_message_t *default_rsp = (ezb_zcl_cmd_default_rsp_message_t *) message;
-      ESP_LOGD(TAG, "Received ZCL Default Response: 0x%02x", default_rsp->in.status_code);
+      ESP_LOGI(TAG, "Coordinator ZCL Default Response: cluster=0x%04x status=0x%02x",
+               (unsigned) default_rsp->info.cluster_id, (unsigned) default_rsp->in.status_code);
+      if (default_rsp->in.status_code == EZB_ZCL_STATUS_SUCCESS &&
+          default_rsp->info.cluster_id == EZB_ZCL_CLUSTER_ID_BINARY_INPUT) {
+        s_ring_acked.store(true);
+      }
     } break;
     default:
       ESP_LOGW(TAG, "Receive Zigbee action(0x%04lx) callback", callback_id);

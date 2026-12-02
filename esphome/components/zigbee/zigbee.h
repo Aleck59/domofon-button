@@ -25,6 +25,8 @@ namespace zigbee {
 
 bool is_ble_ota_boot();
 void request_ble_ota_reboot();
+void reset_ring_ack();
+bool is_ring_acked();
 
 static const char *const TAG = "zigbee";
 static constexpr uint8_t MAX_ZB_QUEUE_SIZE = 32;

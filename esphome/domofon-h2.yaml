@@ -41,16 +41,16 @@ substitutions:
   battery_low_voltage: "3.40"   # порог предупреждения о разряде, В
 
   # --------------------------- МЕЛОДИИ (RTTTL) -------------------------------
-  # 8 длинных динамичных мелодий звонка (5.5–6.9 с), выбираются случайно.
+  # 8 длинных динамичных мелодий звонка (~10 с), выбираются случайно.
   # Можно заменить любую на свою в формате RTTTL.
-  melody_ring_1: "mario:d=8,o=5,b=185:e6,e6,p,e6,p,c6,e6,p,g6,p,p,p,g,p,p,p,c6,p,p,g,p,p,e,p,p,a,p,b,p,a#,a,g,e6,g6,a6,f6,g6,p,e6,c6,d6,b"
-  melody_ring_2: "tetris:d=4,o=5,b=180:e6,8b,8c6,d6,8c6,8b,a,8a,8c6,e6,8d6,8c6,b,8c6,d6,e6,c6,a,a,p,8d6,f6,8a6,g6,8f6,e6"
-  melody_ring_3: "pirates:d=8,o=5,b=200:a,c6,4d6,d6,d6,e6,4f6,f6,f6,g6,4e6,e6,d6,c6,c6,4d6,p,a,c6,4d6,d6,d6,e6,4f6,f6,f6,g6,4e6,e6,d6,c6,4d6"
-  melody_ring_4: "starwars:d=4,o=5,b=150:a,a,a,8f.,16c6,a,8f.,16c6,2a,e6,e6,e6,8f6.,16c6,g#,8f.,16c6,2a"
-  melody_ring_5: "nokia:d=4,o=5,b=200:8e6,8d6,f#,g#,8c#6,8b,d,e,8b,8a,c#,e,2a,p,8e6,8d6,f#,g#,8c#6,8b,d,e,8b,8a,c#,e,2a"
-  melody_ring_6: "axelf:d=4,o=5,b=140:f#,8a.,8f#,16f#,8b,8f#,8e,f#,8c#6.,8f#,16f#,8d6,8c#6,8a,8f#,8c#6,8f#6,16f#,8e,16e,8c#,8g#,2f#"
-  melody_ring_7: "takeonme:d=8,o=5,b=175:f#,f#,d,p,b4,p,b4,p,e,p,e,p,e,g#,g#,a,b,a,a,a,e,p,d,p,f#,p,f#,p,f#,e,e,f#,e,f#,f#,d,p,b4"
-  melody_ring_8: "mk:d=8,o=5,b=180:a,a,c6,a,d6,a,e6,d6,c6,c6,e6,c6,g6,c6,e6,c6,g,g,b,g,c6,g,d6,c6,f,f,a,f,c6,f,c6,b,a,a,c6,a,d6,a,e6,d6"
+  melody_ring_1: "mario:d=8,o=5,b=185:e6,e6,p,e6,p,c6,e6,p,g6,p,p,p,g,p,p,p,c6,p,p,g,p,p,e,p,p,a,p,b,p,a#,a,g,e6,g6,a6,f6,g6,p,e6,c6,d6,b,p,p,c6,p,p,g,p,p,e,p,p,a,p,b,p,a#,a,g,e6,g6,a6,f6,g6,p,e6,c6,d6,b,p,p"
+  melody_ring_2: "tetris:d=4,o=5,b=175:e6,8b,8c6,d6,8c6,8b,a,8a,8c6,e6,8d6,8c6,b,8c6,d6,e6,c6,a,a,p,8d6,f6,8a6,g6,8f6,e6,8c6,e6,8d6,8c6,b,8b,8c6,d6,e6,c6,a,a"
+  melody_ring_3: "pirates:d=8,o=5,b=190:a,c6,4d6,d6,d6,e6,4f6,f6,f6,g6,4e6,e6,d6,c6,c6,4d6,p,a,c6,4d6,d6,d6,e6,4f6,f6,f6,g6,4e6,e6,d6,c6,4d6,p,a,c6,4d6,d6,d6,f6,4g6,g6,g6,a6,4a#6,a#6,a6,g6,a6,4d6"
+  melody_ring_4: "starwars:d=4,o=5,b=150:a,a,a,8f.,16c6,a,8f.,16c6,2a,e6,e6,e6,8f6.,16c6,g#,8f.,16c6,2a,a6,8a.,16a,a6,8g#6.,16g6,16f#6,16f6,8f#6,8p,8a#,d#6,8d6.,16c#6,16c6,16b,8c6"
+  melody_ring_5: "nokia:d=4,o=5,b=200:8e6,8d6,f#,g#,8c#6,8b,d,e,8b,8a,c#,e,2a,p,8e6,8d6,f#,g#,8c#6,8b,d,e,8b,8a,c#,e,2a,p,8e6,8d6,f#,g#,8c#6,8b,d,e,8b,8a,c#,e,2a"
+  melody_ring_6: "axelf:d=4,o=5,b=145:f#,8a.,8f#,16f#,8b,8f#,8e,f#,8c#6.,8f#,16f#,8d6,8c#6,8a,8f#,8c#6,8f#6,16f#,8e,16e,8c#,8g#,2f#,p,f#,8a.,8f#,16f#,8b,8f#,8e,f#,8c#6.,8f#,16f#,8d6,8c#6,8a,8f#,8c#6,8f#6,16f#,8e,16e,8c#,8g#,2f#"
+  melody_ring_7: "takeonme:d=8,o=5,b=175:f#,f#,d,p,b4,p,b4,p,e,p,e,p,e,g#,g#,a,b,a,a,a,e,p,d,p,f#,p,f#,p,f#,e,e,f#,e,f#,f#,d,p,b4,p,b4,p,e,p,e,p,e,g#,g#,a,b,a,a,a,e,p,d,p,f#,p,f#,p,f#,e,e"
+  melody_ring_8: "mk:d=8,o=5,b=180:a,a,c6,a,d6,a,e6,d6,c6,c6,e6,c6,g6,c6,e6,c6,g,g,b,g,c6,g,d6,c6,f,f,a,f,c6,f,c6,b,a,a,c6,a,d6,a,e6,d6,c6,c6,e6,c6,g6,c6,e6,c6,g,g,b,g,c6,g,d6,c6,f,f,a,f,c6,f,c6,b"
 
   # Служебные сигналы
   melody_boot: "boot:d=16,o=6,b=200:c,e,g"
@@ -64,19 +64,14 @@ substitutions:
   # Время бодрствования после первого включения (подачи питания / перезагрузки),
   # чтобы удобно спарить устройство с Zigbee2MQTT или ZHA.
   boot_awake_ms: "60000"
-  # Максимальное время ожидания доставки звонка в Zigbee (с учётом до 10 повторов).
-  ring_timeout_ms: "45000"
+  # Максимальное время ожидания доставки звонка в Zigbee (если хаб недоступен,
+  # контроллер всё равно доиграет мелодию и уснёт, чтобы не посадить батарею).
+  ring_timeout_ms: "20000"
   # Задержка перед сном после успешной отправки Zigbee-события.
   sleep_after_report_ms: "1500"
   # Длительность импульса ring=true в Zigbee (чтобы гарантированно срабатывали
   # триггеры в HOMEd / Home Assistant).
   ring_pulse_ms: "1500"
-  # Максимум попыток отправки ring=true до получения ZCL Default Response от координатора.
-  max_ring_retries: "10"
-  # Ожидание подтверждения от координатора перед следующей попыткой, мс.
-  ring_ack_wait_ms: "2000"
-  # Максимум повторений мелодии при повторных попытках отправки.
-  max_ring_music_plays: "3"
   # Таймаут режима BLE OTA, если прошивка так и не началась (5 минут).
   ota_timeout_ms: "300000"
   # Периодическое «тихое» пробуждение для отправки статуса (I'm alive + батарея)
@@ -190,15 +185,6 @@ globals:
   - id: ring_reported
     type: bool
     initial_value: "false"
-  - id: ring_melody_idx
-    type: uint32_t
-    initial_value: "0"
-  - id: ring_music_count
-    type: int
-    initial_value: "0"
-  - id: ring_attempt
-    type: int
-    initial_value: "0"
   - id: ota_mode
     type: bool
     initial_value: "false"
@@ -407,11 +393,13 @@ binary_sensor:
 
 # ------------------------------ СКРИПТЫ --------------------------------------
 script:
-  # Проиграть выбранную мелодию звонка
-  - id: play_selected_melody
+  # Обработка нажатия звонка домофона (случайная из 8 мелодий, играет 1 раз)
+  - id: handle_ring
     mode: single
     then:
       - lambda: |-
+          id(ring_pending_report) = true;
+          id(ring_reported) = false;
           static const char *const MELODIES[8] = {
             "${melody_ring_1}",
             "${melody_ring_2}",
@@ -422,23 +410,9 @@ script:
             "${melody_ring_7}",
             "${melody_ring_8}",
           };
-          const uint32_t idx = id(ring_melody_idx) % 8;
-          id(ring_music_count) += 1;
-          ESP_LOGI("domofon", "Playing ring melody #%u (play %d/%d)",
-                   (unsigned) (idx + 1), id(ring_music_count), (int) ${max_ring_music_plays});
+          const uint32_t idx = esphome::random_uint32() % 8;
+          ESP_LOGI("domofon", "Playing ring melody #%u", (unsigned) (idx + 1));
           id(buzzer).play(MELODIES[idx]);
-
-  # Обработка нажатия звонка домофона (случайная из 8 мелодий через аппаратный ГСЧ)
-  - id: handle_ring
-    mode: single
-    then:
-      - lambda: |-
-          id(ring_pending_report) = true;
-          id(ring_reported) = false;
-          id(ring_music_count) = 0;
-          id(ring_melody_idx) = esphome::random_uint32() % 8;
-          esphome::zigbee::reset_ring_ack();
-      - script.execute: play_selected_melody
       - if:
           condition:
             lambda: "return id(zb_joined);"
@@ -505,8 +479,8 @@ script:
           then:
             - script.execute: go_to_sleep
 
-  # Отправка импульса нажатия кнопки (ring=true с подтверждением координатора,
-  # до 10 попыток; при повторах музыка повторяется до 3 раз) + батарея в Zigbee
+  # Отправка импульса нажатия кнопки (ring=true на 1.5 с -> гарантированный
+  # возврат ring=false с контрольным дублем) + батарея в Zigbee
   - id: send_zigbee_ring
     mode: single
     then:
@@ -517,51 +491,14 @@ script:
       - zigbee.setAttr:
           id: zb_btn_present_value
           value: true
-      - lambda: |-
-          id(ring_attempt) = 0;
-          esphome::zigbee::reset_ring_ack();
-      - while:
-          condition:
-            lambda: |-
-              return !esphome::zigbee::is_ring_acked() &&
-                     id(ring_attempt) < ${max_ring_retries} &&
-                     !id(ota_mode);
-          then:
-            - lambda: |-
-                id(ring_attempt) += 1;
-                esphome::zigbee::reset_ring_ack();
-                ESP_LOGI("domofon", "Sending ring=true (attempt %d/%d)...",
-                         id(ring_attempt), (int) ${max_ring_retries});
-                // При повторной отправке повторяем мелодию (не более 3 раз всего)
-                if (id(ring_attempt) > 1 &&
-                    !id(buzzer).is_playing() &&
-                    id(ring_music_count) < ${max_ring_music_plays}) {
-                  id(play_selected_melody).execute();
-                }
-            - zigbee.reportAttr: zb_btn_present_value
-            - wait_until:
-                condition:
-                  lambda: "return esphome::zigbee::is_ring_acked() || id(ota_mode);"
-                timeout: ${ring_ack_wait_ms}ms
-      - if:
-          condition:
-            lambda: "return esphome::zigbee::is_ring_acked();"
-          then:
-            - lambda: |-
-                ESP_LOGI("domofon", "Ring ACKed by coordinator on attempt %d/%d",
-                         id(ring_attempt), (int) ${max_ring_retries});
-            - delay: ${ring_pulse_ms}ms
-            - zigbee.setAttr:
-                id: zb_btn_present_value
-                value: false
-            - zigbee.reportAttr: zb_btn_present_value
-          else:
-            - lambda: |-
-                ESP_LOGW("domofon", "Coordinator did not ACK ring after %d attempts",
-                         id(ring_attempt));
-            - zigbee.setAttr:
-                id: zb_btn_present_value
-                value: false
+      - zigbee.reportAttr: zb_btn_present_value
+      - delay: ${ring_pulse_ms}ms
+      - zigbee.setAttr:
+          id: zb_btn_present_value
+          value: false
+      - zigbee.reportAttr: zb_btn_present_value
+      - delay: 300ms
+      - zigbee.reportAttr: zb_btn_present_value
       - lambda: |-
           id(ring_pending_report) = false;
           id(ring_reported) = true;
@@ -569,7 +506,7 @@ script:
       - wait_until:
           condition:
             lambda: "return !id(buzzer).is_playing();"
-          timeout: 10s
+          timeout: 15s
       - if:
           condition:
             lambda: |-
@@ -649,7 +586,7 @@ script:
             - wait_until:
                 condition:
                   lambda: "return !id(buzzer).is_playing() && !id(btn).state;"
-                timeout: 10s
+                timeout: 15s
             - light.turn_off: status_led
             - delay: 100ms
             - deep_sleep.enter: sleep_ctrl
